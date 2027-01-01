@@ -2291,20 +2291,6 @@ namespace Orts.Simulation.Timetables
                 return;
             }
 
-            // check if passing location only, remove for AI trains
-
-            while (thisStation.PassingOnly)
-            {
-                StationStops.RemoveAt(0);
-
-                if (StationStops.Count <= 0)
-                {
-                    return;
-                }
-
-                thisStation = StationStops[0];
-            }
-
             // Get distance to station, but not if just after switch to Autopilot and not during station stop
             bool validStop = false;
             while (!validStop)
@@ -2325,11 +2311,40 @@ namespace Orts.Simulation.Timetables
                 else
                 {
                     validStop = true;
-                    AIActionItem newAction = new AIActionItem(null, AIActionItem.AI_ACTION_TYPE.STATION_STOP);
-                    newAction.SetParam(distancesM[1], 0.0f, distancesM[0], DistanceTravelledM);
-                    requiredActions.InsertAction(newAction);
-                    ApproachTriggerSet = false;
-
+					if (thisStation.PassingOnly) //if we are only passing the next station, iterate over the station list to add an action to stop at the next actual stop
+					//it may be that the passed station is within the braking distance of the next actual stop
+					{
+						int nextStoppingStationOffset = 0;
+						bool stopExistsOnTrain = true;
+						while (StationStops[nextStoppingStationOffset].PassingOnly)
+						{
+							if (nextStoppingStationOffset == StationStops.Count - 1) //if all station stops have been checked, then there are no stops left. Flag that we shouldn't add any other station stop actions.
+							{
+								stopExistsOnTrain = false;
+								break;
+							}
+							nextStoppingStationOffset += 1;
+						}
+						if (stopExistsOnTrain)
+						{
+							distancesM = CalculateDistancesToNextStation(StationStops[nextStoppingStationOffset], TrainMaxSpeedMpS, false);
+							AIActionItem newAction = new AIActionItem(null, AIActionItem.AI_ACTION_TYPE.STATION_STOP);
+							newAction.SetParam(distancesM[1], 0.0f, distancesM[0], DistanceTravelledM);
+							requiredActions.InsertAction(newAction);
+							ApproachTriggerSet = false;
+						}
+						else
+						{
+							return;
+						}
+					}
+					else
+					{
+						AIActionItem newAction = new AIActionItem(null, AIActionItem.AI_ACTION_TYPE.STATION_STOP);
+						newAction.SetParam(distancesM[1], 0.0f, distancesM[0], DistanceTravelledM);
+						requiredActions.InsertAction(newAction);
+						ApproachTriggerSet = false;
+					}
 #if DEBUG_REPORTS
                     if (StationStops[0].ActualStopType == StationStop.STOPTYPE.STATION_STOP)
                     {
@@ -3551,6 +3566,10 @@ namespace Orts.Simulation.Timetables
             int eightHundredHours = 8 * 3600;
             int sixteenHundredHours = 16 * 3600;
             int actualdepart = thisStation.ActualDepart;
+			if (thisStation.PassingOnly)
+			{
+				actualdepart = thisStation.PassTime;
+			}
 
             int remaining = 999;
 
@@ -3775,8 +3794,7 @@ namespace Orts.Simulation.Timetables
             if (actualdepart > correctedTime)
             {
                 if (thisStation.ActualStopType == StationStop.STOPTYPE.STATION_STOP &&
-                    (actualdepart - 120 < correctedTime) &&
-                     thisStation.HoldSignal)
+					(actualdepart - 120 < correctedTime) && thisStation.HoldSignal)
                 {
                     HoldingSignals.Remove(thisStation.ExitSignal);
                     var nextSignal = signalRef.SignalObjects[thisStation.ExitSignal];
@@ -4149,15 +4167,15 @@ namespace Orts.Simulation.Timetables
 
                     // check if next station is passing location only, if so remove
 
-                    while (thisStation.PassingOnly)
-                    {
-                        StationStops.RemoveAt(0);
-                        if (StationStops.Count <= 0)
-                        {
-                            break;
-                        }
-                        thisStation = StationStops[0];
-                    }
+                   // while (thisStation.PassingOnly)
+                   // {
+                   //     StationStops.RemoveAt(0);
+                   //     if (StationStops.Count <= 0)
+                   //     {
+                   //         break;
+                   //     }
+                   //     thisStation = StationStops[0];
+                   // }
                 }
             }
 
@@ -10378,8 +10396,8 @@ namespace Orts.Simulation.Timetables
                 int eightHundredHours = 8 * 3600;
                 int sixteenHundredHours = 16 * 3600;
 				
-				// Update delay if train might be running late, do not update if train is early and waiting at station 
-				if (presentTime > StationStops[0].DepartTime)
+				// Update delay if train might be running late, do not update if train is early and waiting at station - also update delay whenever train is at a station while passing
+				if (presentTime > StationStops[0].DepartTime || StationStops[0].PassingOnly)
 				{
 					Delay = TimeSpan.FromSeconds((presentTime - StationStops[0].DepartTime) % (24 * 3600));
 				}
