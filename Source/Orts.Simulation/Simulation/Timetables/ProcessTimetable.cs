@@ -20,7 +20,7 @@
 
 // Set debug flag to extract additional info
 // Info is printed to C:\temp\timetableproc.txt
-// #define DEBUG_TIMETABLE
+#define DEBUG_TIMETABLE
 // #define DEBUG_TRACEINFO
 
 using System;
@@ -28,6 +28,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Orts.Formats.Msts;
 using Orts.Formats.OR;
 using Orts.Parsers.OR;
@@ -3667,6 +3668,15 @@ namespace Orts.Simulation.Timetables
                 {
                     validStop = actTrain.CreateStationStop(actPlatformID, null, null, arrivalDT, departureDT, 0,
                         0, false, null, null, null, false, false, false, false, false, false, false, passTime, passDT);
+
+                    // Override holdstate using stop info - but only if exit signal is defined
+                    int exitSignal = actTrain.StationStops[actTrain.StationStops.Count - 1].ExitSignal;
+                    bool holdSignal = holdState != SignalHoldType.None && (exitSignal >= 0);
+                    actTrain.StationStops[actTrain.StationStops.Count - 1].HoldSignal = holdSignal;
+
+                    // Override nosignalwait using stop info
+                    actTrain.StationStops[actTrain.StationStops.Count - 1].NoWaitSignal = noWaitSignal;
+
 					
 
                     // Process additional commands
@@ -3677,7 +3687,7 @@ namespace Orts.Simulation.Timetables
 
                         foreach (TTTrainCommands thisCommand in Commands)
                         {
-                            actTrain.ProcessTimetableStopCommands(thisCommand, subrouteIndex, sectionIndex, actTrain.StationStops.Count - 1, actPlatformID, refTTInfo);
+                            actTrain.ProcessTimetableStopCommands(thisCommand, subrouteIndex, sectionIndex, -1, actPlatformID, refTTInfo);
                         }
                     }
                 }

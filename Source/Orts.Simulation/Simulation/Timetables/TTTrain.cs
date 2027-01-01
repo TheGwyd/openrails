@@ -4502,7 +4502,42 @@ namespace Orts.Simulation.Timetables
                     }
                 }
             }
+			
+			// check if the current station stop (not station action) is a pass and clear if the train has passed it
+			if (StationStops.Count > 0)
+			{
+				if (StationStops[0].PassingOnly)
+				{
+					int stationRouteIndex = ValidRoute[0].GetRouteIndex(StationStops[0].TCSectionIndex, 0);
+					bool passedstation = false;
+					if (StationStops[0].SubrouteIndex == TCRoute.activeSubpath)
+					{
+						if (stationRouteIndex < 0)
+						{
+							passedstation = true;
+						}
+						else if (stationRouteIndex == PresentPosition[1].RouteListIndex)
+						{
+							if ((PresentPosition[1].TCOffset - StationStops[0].StopOffset) > 50.0f)
+							{
+								passedstation = true;
+							}
+						}
+						else if (stationRouteIndex < PresentPosition[1].RouteListIndex)
+						{
+							passedstation = true;
+						}
+					}
 
+					if (passedstation)
+					{
+						StationStops[0].Passed = true;
+						StationStops[0].ActualDepart = presentTime;
+						PreviousStop = StationStops[0].CreateCopy();
+						StationStops.RemoveAt(0);
+					}
+				}
+			}
             // Action cleared - reset processed info for object items to determine next action
             // Clear list of pending action to create new list
             if (clearAction)
@@ -5170,6 +5205,43 @@ namespace Orts.Simulation.Timetables
                 MovementState = AI_MOVEMENT_STATE.RUNNING;
                 Alpha10 = 0;
             }
+			
+			// check if the current station stop (not station action) is a pass and clear if the train has passed it - this could (rarely) happen in the Accel phase
+			if (StationStops.Count > 0)
+			{
+				if (StationStops[0].PassingOnly)
+				{
+					int stationRouteIndex = ValidRoute[0].GetRouteIndex(StationStops[0].TCSectionIndex, 0);
+					bool passedstation = false;
+					if (StationStops[0].SubrouteIndex == TCRoute.activeSubpath)
+					{
+						if (stationRouteIndex < 0)
+						{
+							passedstation = true;
+						}
+						else if (stationRouteIndex == PresentPosition[1].RouteListIndex)
+						{
+							if ((PresentPosition[1].TCOffset - StationStops[0].StopOffset) > 50.0f)
+							{
+								passedstation = true;
+							}
+						}
+						else if (stationRouteIndex < PresentPosition[1].RouteListIndex)
+						{
+							passedstation = true;
+						}
+					}
+
+					if (passedstation)
+					{
+						int presentTime = Convert.ToInt32(Math.Floor(Simulator.ClockTime));
+						StationStops[0].Passed = true;
+						StationStops[0].ActualDepart = presentTime;
+						PreviousStop = StationStops[0].CreateCopy();
+						StationStops.RemoveAt(0);
+					}
+				}
+			}
         }
 
         //================================================================================================//
@@ -5662,7 +5734,42 @@ namespace Orts.Simulation.Timetables
 
                 // Train not found - keep moving, state will change next update
             }
-        }
+			// check if the current station stop (not station action) is a pass and clear if the train has passed it
+			if (StationStops.Count > 0)
+			{
+				if (StationStops[0].PassingOnly)
+				{
+					int stationRouteIndex = ValidRoute[0].GetRouteIndex(StationStops[0].TCSectionIndex, 0);
+					bool passedstation = false;
+					if (StationStops[0].SubrouteIndex == TCRoute.activeSubpath)
+					{
+						if (stationRouteIndex < 0)
+						{
+							passedstation = true;
+						}
+						else if (stationRouteIndex == PresentPosition[1].RouteListIndex)
+						{
+							if ((PresentPosition[1].TCOffset - StationStops[0].StopOffset) > 50.0f)
+							{
+								passedstation = true;
+							}
+						}
+						else if (stationRouteIndex < PresentPosition[1].RouteListIndex)
+						{
+							passedstation = true;
+						}
+					}
+
+					if (passedstation)
+					{
+						StationStops[0].Passed = true;
+						StationStops[0].ActualDepart = presentTime;
+						PreviousStop = StationStops[0].CreateCopy();
+						StationStops.RemoveAt(0);
+					}
+				}
+			}
+		}
 
         //================================================================================================//
         /// <summary>
@@ -5835,7 +5942,43 @@ namespace Orts.Simulation.Timetables
                 AdjustControlsAccelMore(0.5f * MaxAccelMpSS, elapsedClockSeconds, 20);
                 Alpha10 = 0;
             }
-        }
+			// check if the current station stop (not station action) is a pass and clear if the train has passed it
+			if (StationStops.Count > 0)
+			{
+				if (StationStops[0].PassingOnly)
+				{
+					int stationRouteIndex = ValidRoute[0].GetRouteIndex(StationStops[0].TCSectionIndex, 0);
+					bool passedstation = false;
+					if (StationStops[0].SubrouteIndex == TCRoute.activeSubpath)
+					{
+						if (stationRouteIndex < 0)
+						{
+							passedstation = true;
+						}
+						else if (stationRouteIndex == PresentPosition[1].RouteListIndex)
+						{
+							if ((PresentPosition[1].TCOffset - StationStops[0].StopOffset) > 50.0f)
+							{
+								passedstation = true;
+							}
+						}
+						else if (stationRouteIndex < PresentPosition[1].RouteListIndex)
+						{
+							passedstation = true;
+						}
+					}
+
+					if (passedstation)
+					{
+						int presentTime = Convert.ToInt32(Math.Floor(Simulator.ClockTime));
+						StationStops[0].Passed = true;
+						StationStops[0].ActualDepart = presentTime;
+						PreviousStop = StationStops[0].CreateCopy();
+						StationStops.RemoveAt(0);
+					}
+				}
+			}
+		}
 
         //================================================================================================//
         /// <summary>
@@ -10397,7 +10540,7 @@ namespace Orts.Simulation.Timetables
                 int sixteenHundredHours = 16 * 3600;
 				
 				// Update delay if train might be running late, do not update if train is early and waiting at station - also update delay whenever train is at a station while passing
-				if (presentTime > StationStops[0].DepartTime || StationStops[0].PassingOnly)
+				if (presentTime > StationStops[0].DepartTime)
 				{
 					Delay = TimeSpan.FromSeconds((presentTime - StationStops[0].DepartTime) % (24 * 3600));
 				}
